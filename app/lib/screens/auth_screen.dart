@@ -40,7 +40,7 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 40),
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
-              child: Image.asset('assets/logo.png', width: 96, height: 96, fit: BoxFit.cover),
+              child: Image.asset('assets/logo_emblem.png', width: 96, height: 96, fit: BoxFit.cover),
             ),
             const SizedBox(height: 16),
             Text('Period Care', style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700)),

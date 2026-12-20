@@ -12,9 +12,27 @@ import 'services/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(); // reads google-services.json (see README)
-  await NotificationService.init();
+  try {
+    await Firebase.initializeApp(); // reads google-services.json (see README)
+  } catch (e) {
+    runApp(_StartupError('Firebase could not start.\n\n$e'));
+    return;
+  }
+  try {
+    await NotificationService.init();
+  } catch (_) {
+    // Reminders are optional: the app still works without them.
+  }
   runApp(const ProviderScope(child: PeriodCareApp()));
+}
+
+class _StartupError extends StatelessWidget {
+  final String message;
+  const _StartupError(this.message);
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        home: Scaffold(body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: SelectableText(message)))),
+      );
 }
 
 class PeriodCareApp extends StatelessWidget {

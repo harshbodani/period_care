@@ -82,6 +82,16 @@ if "ScheduledNotificationReceiver" not in m:
     if n != 1:
         sys.exit("could not add notification receivers")
 manifest.write_text(m)
+# 4) launcher icon (replaces the default Flutter icon) and no R8 shrinking (avoids plugin crashes in release)
+import shutil
+shutil.copytree("android_res", root / "app" / "src" / "main" / "res", dirs_exist_ok=True)
+a = app_gradle.read_text()
+if "isMinifyEnabled" not in a:
+    a, n = re.subn(r'(signingConfig\s*=\s*signingConfigs\.getByName\("debug"\))',
+                   r'\1\n            isMinifyEnabled = false\n            isShrinkResources = false', a, count=1)
+    if n != 1:
+        sys.exit("could not disable minify (release block not found)")
+    app_gradle.write_text(a)
 props = root / "gradle.properties"
 pt = props.read_text() if props.exists() else ""
 if "kotlin.jvm.target.validation.mode" not in pt:
