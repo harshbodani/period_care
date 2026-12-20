@@ -1,0 +1,10 @@
+node_modules/
+.dart_tool/
+build/
+*.log
+.env
+*.jks
+google-services.json
+GoogleService-Info.plist
+firebase-debug.log
+.firebase/

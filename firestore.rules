@@ -1,0 +1,100 @@
+rules_version = '2';
+// Period Care security rules.
+// Principle: private health data lives ONLY under users/{uid}/** and is readable/writable ONLY by uid.
+// The partner reads a server-built, consent-filtered projection. Admins never get access to users/**.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function couple(cid) { return get(/databases/$(database)/documents/couples/$(cid)).data; }
+    function isMember(cid) { return signedIn() && request.auth.uid in couple(cid).members; }
+    function coupleActive(cid) { return couple(cid).status == 'active'; }
+
+    // ---- profile: owner only; coupleId is server-controlled
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && !('coupleId' in request.resource.data)
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'mode', 'tz', 'dob', 'photoUrl', 'createdAt'])
+        && request.resource.data.role in ['tracker', 'supporter'];
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['coupleId']);
+      allow delete: if false; // use deleteMyAccount callable
+
+      // ---- ALL private health data: owner only. Partner and admins get nothing here.
+      match /{collection}/{docId=**} {
+        allow read, write: if isOwner(uid)
+          && collection in ['periods', 'dailyLogs', 'comfort', 'settings', 'devices', 'soloCycle', 'notes', 'journal'];
+      }
+      // Usage counters are server-written, owner-readable.
+      match /assistantUsage/{d} { allow read: if isOwner(uid); allow write: if false; }
+    }
+
+    // ---- couple record: members read, server writes
+    match /couples/{cid} {
+      allow read: if isMember(cid);
+      allow write: if false;
+
+      // Consent: only the data owner writes their own consent; partner may read it (to explain what is hidden).
+      match /consent/{ownerUid} {
+        allow read: if isMember(cid);
+        allow write: if isOwner(ownerUid) && isMember(cid) && coupleActive(cid);
+      }
+
+      // Partner-visible projection: built by Cloud Functions only.
+      match /projections/{ownerUid} {
+        allow read: if isMember(cid) && coupleActive(cid);
+        allow write: if false;
+      }
+
+      // Shared care checklist / shopping / messages: both members, active couples only.
+      match /tasks/{id} {
+        allow read: if isMember(cid) && coupleActive(cid);
+        allow create: if isMember(cid) && coupleActive(cid) && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isMember(cid) && coupleActive(cid);
+      }
+      match /shopping/{id} {
+        allow read: if isMember(cid) && coupleActive(cid);
+        allow create: if isMember(cid) && coupleActive(cid) && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isMember(cid) && coupleActive(cid);
+      }
+      match /messages/{id} {
+        allow read: if isMember(cid) && coupleActive(cid);
+        allow create: if isMember(cid) && coupleActive(cid)
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- alerts / in-app notification history
+    match /alerts/{id} {
+      allow read: if signedIn() && resource.data.recipientUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+      allow create, delete: if false;
+    }
+
+    // ---- server-only collections
+    match /invitations/{id} { allow read, write: if false; }
+    match /rateLimits/{id} { allow read, write: if false; }
+    match /auditLogs/{id} { allow read, write: if false; }
+
+    // ---- reviewed education content: any signed-in user reads; editors write via admin claim
+    match /educational_content/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /announcements/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // ---- entitlement: owner reads, billing webhook writes
+    match /subscriptions/{uid} { allow read: if isOwner(uid); allow write: if false; }
+
+    // ---- aggregate stats: admins only, contains no health data
+    match /stats/{day} { allow read: if isAdmin(); allow write: if false; }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

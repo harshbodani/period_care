@@ -1,0 +1,15 @@
+{
+  "indexes": [
+    { "collectionGroup": "alerts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "state", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "alerts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "ownerUid", "order": "ASCENDING" }, { "fieldPath": "state", "order": "ASCENDING" } ] },
+    { "collectionGroup": "alerts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "coupleId", "order": "ASCENDING" }, { "fieldPath": "state", "order": "ASCENDING" } ] },
+    { "collectionGroup": "alerts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "recipientUid", "order": "ASCENDING" }, { "fieldPath": "scheduledAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "invitations", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "inviterUid", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

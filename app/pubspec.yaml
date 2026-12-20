@@ -1,0 +1,45 @@
+name: period_care
+description: Period Care - privacy-first couples' period-care and wellness app.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.4
+  cloud_functions: ^5.1.3
+  firebase_messaging: ^15.1.3
+  flutter_riverpod: ^2.5.1
+  google_sign_in: ^6.2.1
+  sign_in_with_apple: ^6.1.2
+  table_calendar: ^3.1.2
+  fl_chart: ^0.69.0
+  intl: ^0.19.0
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
+  share_plus: ^10.0.2
+  home_widget: ^0.6.0
+  purchases_flutter: ^8.1.0
+  flutter_timezone: ^3.0.1
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.0
+  app_links: ^6.3.2
+  path_provider: ^2.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
