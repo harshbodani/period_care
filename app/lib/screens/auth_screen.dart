@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -16,20 +17,36 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _signUp = false;
   bool _busy = false;
   bool _ageOk = false;
+  bool _show = false;
+  String? _error;
 
   Future<void> _submit() async {
     if (_signUp && !_ageOk) {
       toast(context, 'Please confirm you meet the age requirement.');
       return;
     }
-    setState(() => _busy = true);
-    await runGuarded(context, () async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
       if (_signUp) {
         await Backend.instance.signUp(_email.text.trim(), _pass.text);
       } else {
         await Backend.instance.signIn(_email.text.trim(), _pass.text);
       }
-    });
+    } on FirebaseAuthException catch (e) {
+      _error = switch (e.code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' =>
+          'Email or password not recognised. Check for typos (tap the eye to see the password). If you never finished creating this account, tap "Create an account". [${e.code}]',
+        'email-already-in-use' => 'That email already has an account. Use Sign in instead. [${e.code}]',
+        'network-request-failed' => 'No internet connection. [${e.code}]',
+        'operation-not-allowed' => 'Email/Password sign-in is not turned on in the Firebase console. [${e.code}]',
+        _ => '${e.message ?? 'Sign-in failed'} [${e.code}]',
+      };
+    } catch (e) {
+      _error = 'Something went wrong: $e';
+    }
     if (mounted) setState(() => _busy = false);
   }
 
@@ -47,9 +64,19 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 8),
             const Text('Care that is shared by choice. You control what your partner sees.'),
             const SizedBox(height: 32),
-            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'Email')),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(hintText: 'Email')),
             const SizedBox(height: 12),
-            TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(hintText: 'Password (8+ characters)')),
+            TextField(
+              controller: _pass,
+              obscureText: !_show,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                hintText: 'Password (8+ characters)',
+                suffixIcon: IconButton(icon: Icon(_show ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => _show = !_show)),
+              ),
+            ),
+            if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
             if (_signUp)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
