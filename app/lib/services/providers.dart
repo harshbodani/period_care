@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/cycle_engine.dart';
 import '../models/models.dart';
+import 'reminders.dart';
 
 final _db = FirebaseFirestore.instance;
 
@@ -28,7 +29,7 @@ final periodsProvider = StreamProvider<List<PeriodEntry>>((ref) {
       .map((s) => s.docs.map(PeriodEntry.fromDoc).toList());
 });
 
-/// Own cycle stats from own logs (tracker) — computed on device.
+/// Own cycle stats from own logs (tracker), computed on the device.
 final ownStatsProvider = Provider<CycleStats>((ref) {
   final p = ref.watch(periodsProvider).valueOrNull ?? const [];
   return CycleEngine.analyze(p.map((e) => PeriodSpan(e.start, e.end)).toList());
@@ -75,18 +76,25 @@ final soloCycleProvider = StreamProvider<CycleStats?>((ref) {
 
 // -------------------------------------------------------------- couple
 
-final coupleIdProvider = Provider<String?>((ref) => ref.watch(profileProvider).valueOrNull?.coupleId);
-
-final partnerUidProvider = StreamProvider<String?>((ref) {
-  final cid = ref.watch(coupleIdProvider);
-  final me = ref.watch(_uid);
-  if (cid == null || me == null) return Stream.value(null);
-  return _db.doc('couples/$cid').snapshots().map((d) {
-    final m = d.data();
-    if (m == null || m['status'] != 'active') return null;
-    return (List<String>.from(m['members'])).firstWhere((x) => x != me, orElse: () => '');
+/// The active couple this account belongs to (found by membership; no coupleId is stored on profiles).
+final coupleProvider = StreamProvider<CoupleInfo?>((ref) {
+  final uid = ref.watch(_uid);
+  if (uid == null) return Stream.value(null);
+  return _db.collection('couples').where('members', arrayContains: uid).snapshots().map((s) {
+    for (final d in s.docs) {
+      final m = d.data();
+      if (m['status'] == 'active') {
+        final members = List<String>.from(m['members']);
+        return CoupleInfo(d.id, members.firstWhere((x) => x != uid, orElse: () => ''));
+      }
+    }
+    return null;
   });
 });
+
+final coupleIdProvider = Provider<String?>((ref) => ref.watch(coupleProvider).valueOrNull?.id);
+
+final partnerUidProvider = Provider<AsyncValue<String?>>((ref) => ref.watch(coupleProvider).whenData((c) => c?.partnerUid));
 
 /// MY consent (what I share). Only the owner edits this.
 final myConsentProvider = StreamProvider<Consent>((ref) {
@@ -96,10 +104,18 @@ final myConsentProvider = StreamProvider<Consent>((ref) {
   return _db.doc('couples/$cid/consent/$me').snapshots().map((d) => Consent.fromMap(d.data()));
 });
 
-/// What my PARTNER has chosen to share with me, as built by the server.
+/// What my partner allows me (read-only): used to decide whether I may get reminders about her cycle.
+final partnerConsentProvider = StreamProvider<Consent>((ref) {
+  final cid = ref.watch(coupleIdProvider);
+  final partner = ref.watch(coupleProvider).valueOrNull?.partnerUid;
+  if (cid == null || partner == null || partner.isEmpty) return Stream.value(const Consent());
+  return _db.doc('couples/$cid/consent/$partner').snapshots().map((d) => Consent.fromMap(d.data()));
+});
+
+/// What my PARTNER has chosen to share with me.
 final partnerProjectionProvider = StreamProvider<Projection?>((ref) {
   final cid = ref.watch(coupleIdProvider);
-  final partner = ref.watch(partnerUidProvider).valueOrNull;
+  final partner = ref.watch(coupleProvider).valueOrNull?.partnerUid;
   if (cid == null || partner == null || partner.isEmpty) return Stream.value(null);
   return _db.doc('couples/$cid/projections/$partner').snapshots().map((d) => d.exists ? Projection.fromDoc(d) : const Projection());
 });
@@ -122,27 +138,12 @@ final messagesProvider = StreamProvider<List<CoupleMessage>>((ref) {
   return _db.collection('couples/$cid/messages').orderBy('at', descending: true).limit(50).snapshots().map((s) => s.docs.map(CoupleMessage.fromDoc).toList());
 });
 
-final alertsProvider = StreamProvider<List<AlertItem>>((ref) {
-  final uid = ref.watch(_uid);
-  if (uid == null) return Stream.value(const []);
-  return _db
-      .collection('alerts')
-      .where('recipientUid', isEqualTo: uid)
-      .orderBy('scheduledAt', descending: true)
-      .limit(50)
-      .snapshots()
-      .map((s) => s.docs.map(AlertItem.fromDoc).where((a) => a.at != null && a.at!.isBefore(DateTime.now())).toList());
-});
+/// Reminders currently scheduled on this phone (set by the sync runner in the shell).
+final plannedRemindersProvider = StateProvider<List<PlannedReminder>>((ref) => const []);
 
-// ------------------------------------------------------------- premium
+/// Personal build: every feature is available. Kept as a provider so the UI code stays simple.
+final isPremiumProvider = Provider<AsyncValue<bool>>((ref) => const AsyncValue.data(true));
 
-final isPremiumProvider = StreamProvider<bool>((ref) {
-  final uid = ref.watch(_uid);
-  if (uid == null) return Stream.value(false);
-  return _db.doc('subscriptions/$uid').snapshots().map((d) => d.data()?['active'] == true);
-});
-
-/// Free vs premium. Essential tracking, consent controls, disconnection and deletion are NEVER gated.
 class Entitlements {
   static const freeHistoryCycles = 6;
   static const gated = {
@@ -151,6 +152,6 @@ class Entitlements {
     'extended_history': 'Extended history',
     'advanced_notifications': 'Extra reminder schedules',
     'home_widget': 'Home-screen widget',
-    'gift_ideas': 'AI gift and date ideas',
+    'gift_ideas': 'Gift and date ideas',
   };
 }

@@ -6,14 +6,12 @@ class UserProfile {
   final String role; // tracker | supporter
   final String mode; // paired | solo
   final String tz;
-  final String? coupleId;
   const UserProfile({
     required this.uid,
     required this.displayName,
     required this.role,
     required this.mode,
     required this.tz,
-    this.coupleId,
   });
   bool get isTracker => role == 'tracker';
   factory UserProfile.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -24,9 +22,15 @@ class UserProfile {
       role: (m['role'] ?? 'tracker') as String,
       mode: (m['mode'] ?? 'paired') as String,
       tz: (m['tz'] ?? 'UTC') as String,
-      coupleId: m['coupleId'] as String?,
     );
   }
+}
+
+/// An active connection between two accounts.
+class CoupleInfo {
+  final String id;
+  final String partnerUid;
+  const CoupleInfo(this.id, this.partnerUid);
 }
 
 class PeriodEntry {
@@ -226,18 +230,6 @@ class CoupleMessage {
   factory CoupleMessage.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data();
     return CoupleMessage(d.id, m['from'] as String, m['text'] as String, (m['at'] as Timestamp?)?.toDate());
-  }
-}
-
-class AlertItem {
-  final String id, body, type;
-  final DateTime? at;
-  final bool read;
-  const AlertItem(this.id, this.body, this.type, this.at, this.read);
-  factory AlertItem.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    final m = d.data();
-    return AlertItem(d.id, (m['body'] ?? '') as String, (m['type'] ?? '') as String,
-        (m['scheduledAt'] as Timestamp?)?.toDate(), m['readAt'] != null);
   }
 }
 

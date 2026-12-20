@@ -295,8 +295,6 @@ class _TipsAndActions extends ConsumerWidget {
         ]),
       const SectionTitle('Symptom and mood decoder'),
       const _Decoder(),
-      const SectionTitle('Gift and date ideas'),
-      const PremiumGate(feature: 'gift_ideas', child: SoftCard(child: Text('Ask the assistant in the Learn tab for gift or date ideas tailored to what she enjoys.'))),
     ]);
   }
 

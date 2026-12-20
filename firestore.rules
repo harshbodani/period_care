@@ -1,99 +1,137 @@
 rules_version = '2';
-// Period Care security rules.
-// Principle: private health data lives ONLY under users/{uid}/** and is readable/writable ONLY by uid.
-// The partner reads a server-built, consent-filtered projection. Admins never get access to users/**.
+// Period Care rules (free Spark plan, no Cloud Functions).
+// Private health data lives only at users/{uid}/** and is readable/writable ONLY by uid.
+// The partner can read a "projection" document that the data owner's app writes, and the rules only
+// accept fields the owner has switched on in her consent document. A partner can never write it.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
-    function couple(cid) { return get(/databases/$(database)/documents/couples/$(cid)).data; }
-    function isMember(cid) { return signedIn() && request.auth.uid in couple(cid).members; }
-    function coupleActive(cid) { return couple(cid).status == 'active'; }
 
-    // ---- profile: owner only; coupleId is server-controlled
+    function couple(cid) { return get(/databases/$(database)/documents/couples/$(cid)).data; }
+    function activeMember(cid) {
+      return signedIn() && exists(/databases/$(database)/documents/couples/$(cid))
+        && request.auth.uid in couple(cid).members && couple(cid).status == 'active';
+    }
+
+    // Which projection fields the owner currently allows (missing consent doc = nothing).
+    function consentOf(cid, owner) {
+      return exists(/databases/$(database)/documents/couples/$(cid)/consent/$(owner))
+        ? get(/databases/$(database)/documents/couples/$(cid)/consent/$(owner)).data : {};
+    }
+    function on(c, k) { return c.get(k, false) == true; }
+    function allowedFields(c) {
+      return (on(c, 'shareNextPeriod') ? ['nextPeriod'] : [])
+        + (on(c, 'sharePhase') ? ['phase'] : [])
+        + (on(c, 'sharePeriodStatus') ? ['periodStatus'] : [])
+        + (on(c, 'shareFertileWindow') ? ['fertileWindow'] : [])
+        + (on(c, 'shareSymptoms') ? ['symptoms'] : [])
+        + (on(c, 'shareMood') ? ['mood'] : [])
+        + (on(c, 'sharePreferences') ? ['preferences'] : []);
+    }
+
+    // ---- profile + ALL private health data: owner only. Partner gets nothing here.
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid)
-        && !('coupleId' in request.resource.data)
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'mode', 'tz', 'dob', 'photoUrl', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'mode', 'tz', 'createdAt'])
         && request.resource.data.role in ['tracker', 'supporter'];
       allow update: if isOwner(uid)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['coupleId']);
-      allow delete: if false; // use deleteMyAccount callable
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'mode', 'tz', 'createdAt'])
+        && request.resource.data.role in ['tracker', 'supporter'];
 
-      // ---- ALL private health data: owner only. Partner and admins get nothing here.
       match /{collection}/{docId=**} {
         allow read, write: if isOwner(uid)
-          && collection in ['periods', 'dailyLogs', 'comfort', 'settings', 'devices', 'soloCycle', 'notes', 'journal'];
+          && collection in ['periods', 'dailyLogs', 'comfort', 'settings', 'soloCycle', 'notes', 'journal'];
       }
-      // Usage counters are server-written, owner-readable.
-      match /assistantUsage/{d} { allow read: if isOwner(uid); allow write: if false; }
     }
 
-    // ---- couple record: members read, server writes
+    // ---- invitations: id = SHA-256 of the 6-digit code. Single get only (no listing).
+    match /invitations/{id} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['inviterUid', 'status', 'expiresAt', 'createdAt'])
+        && request.resource.data.inviterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(20, 'm');
+      // The inviter may revoke or delete their own invitation.
+      allow update: if signedIn() && resource.data.inviterUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'revoked';
+      allow delete: if signedIn() && resource.data.inviterUid == request.auth.uid;
+      // Someone else accepts it, in the SAME batch that creates the couple (checked via getAfter).
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt > request.time
+        && resource.data.inviterUid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedBy', 'coupleId'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/couples/$(request.resource.data.coupleId)).data.members
+             == [resource.data.inviterUid, request.auth.uid];
+    }
+
+    // ---- couples
     match /couples/{cid} {
-      allow read: if isMember(cid);
-      allow write: if false;
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      // Created only together with accepting a valid pending invitation addressed to the other member.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'status', 'createdAt', 'inviteCode'])
+        && request.resource.data.status == 'active'
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[1] == request.auth.uid
+        && request.resource.data.members[0] != request.auth.uid
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.inviteCode)).data.inviterUid == request.resource.data.members[0]
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.inviteCode)).data.status == 'pending'
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.inviteCode)).data.expiresAt > request.time
+        && getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.inviteCode)).data.acceptedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.inviteCode)).data.coupleId == cid;
+      // Either member can end it. Nothing else about the couple can change.
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'endedAt'])
+        && request.resource.data.status == 'ended'
+        && request.resource.data.endedBy == request.auth.uid;
+      allow delete: if false;
 
-      // Consent: only the data owner writes their own consent; partner may read it (to explain what is hidden).
-      match /consent/{ownerUid} {
-        allow read: if isMember(cid);
-        allow write: if isOwner(ownerUid) && isMember(cid) && coupleActive(cid);
+      // Consent: only the data owner writes it. Members can read it (to explain what is hidden / schedule reminders).
+      match /consent/{owner} {
+        allow read: if activeMember(cid);
+        allow create, update: if isOwner(owner) && activeMember(cid);
+        allow delete: if isOwner(owner);
       }
 
-      // Partner-visible projection: built by Cloud Functions only.
-      match /projections/{ownerUid} {
-        allow read: if isMember(cid) && coupleActive(cid);
-        allow write: if false;
+      // Projection: written ONLY by its owner, and only with fields she has consented to.
+      match /projections/{owner} {
+        allow read: if activeMember(cid);
+        allow create, update: if isOwner(owner) && activeMember(cid)
+          && request.resource.data.keys().hasOnly(['fields', 'unavailable', 'ownerUid', 'updatedAt'])
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.fields is map
+          && request.resource.data.fields.keys().hasOnly(allowedFields(consentOf(cid, owner)));
+        allow delete: if isOwner(owner);
       }
 
-      // Shared care checklist / shopping / messages: both members, active couples only.
+      // Shared care space: both members while the couple is active.
       match /tasks/{id} {
-        allow read: if isMember(cid) && coupleActive(cid);
-        allow create: if isMember(cid) && coupleActive(cid) && request.resource.data.createdBy == request.auth.uid;
-        allow update, delete: if isMember(cid) && coupleActive(cid);
+        allow read, update, delete: if activeMember(cid);
+        allow create: if activeMember(cid) && request.resource.data.createdBy == request.auth.uid;
       }
       match /shopping/{id} {
-        allow read: if isMember(cid) && coupleActive(cid);
-        allow create: if isMember(cid) && coupleActive(cid) && request.resource.data.createdBy == request.auth.uid;
-        allow update, delete: if isMember(cid) && coupleActive(cid);
+        allow read, update, delete: if activeMember(cid);
+        allow create: if activeMember(cid) && request.resource.data.createdBy == request.auth.uid;
       }
       match /messages/{id} {
-        allow read: if isMember(cid) && coupleActive(cid);
-        allow create: if isMember(cid) && coupleActive(cid)
+        allow read, delete: if activeMember(cid);
+        allow create: if activeMember(cid)
           && request.resource.data.from == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() <= 500;
-        allow update, delete: if false;
+        allow update: if false;
       }
     }
-
-    // ---- alerts / in-app notification history
-    match /alerts/{id} {
-      allow read: if signedIn() && resource.data.recipientUid == request.auth.uid;
-      allow update: if signedIn() && resource.data.recipientUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
-      allow create, delete: if false;
-    }
-
-    // ---- server-only collections
-    match /invitations/{id} { allow read, write: if false; }
-    match /rateLimits/{id} { allow read, write: if false; }
-    match /auditLogs/{id} { allow read, write: if false; }
-
-    // ---- reviewed education content: any signed-in user reads; editors write via admin claim
-    match /educational_content/{id} {
-      allow read: if signedIn();
-      allow write: if isAdmin();
-    }
-    match /announcements/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
-
-    // ---- entitlement: owner reads, billing webhook writes
-    match /subscriptions/{uid} { allow read: if isOwner(uid); allow write: if false; }
-
-    // ---- aggregate stats: admins only, contains no health data
-    match /stats/{day} { allow read: if isAdmin(); allow write: if false; }
 
     match /{document=**} { allow read, write: if false; }
   }

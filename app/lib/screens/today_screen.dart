@@ -29,7 +29,7 @@ class TodayScreen extends ConsumerWidget {
     final msgs = ref.watch(messagesProvider).valueOrNull ?? const <CoupleMessage>[];
     final me = Backend.instance.uid;
     final fromPartner = msgs.where((m) => m.from != me).toList();
-    final unread = (ref.watch(alertsProvider).valueOrNull ?? const []).where((a) => !a.read).length;
+    final upcoming = ref.watch(plannedRemindersProvider).length;
     final name = ref.watch(profileProvider).valueOrNull?.displayName ?? '';
 
     return ListView(padding: const EdgeInsets.all(20), children: [
@@ -39,7 +39,8 @@ class TodayScreen extends ConsumerWidget {
         ),
         IconButton(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AlertsScreen())),
-          icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications_none)),
+          tooltip: 'Upcoming reminders ($upcoming)',
+          icon: const Icon(Icons.notifications_none),
         ),
       ]),
       const SizedBox(height: 8),

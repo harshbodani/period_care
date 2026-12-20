@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const cycle = require('../lib/cycle');
 const { buildProjection } = require('../lib/projection');
 const { planAlerts, deliveryDecision, localToUtc, applyQuietHours } = require('../lib/alerts');
-const pairing = require('../lib/pairing');
 
 const regular = [
   { start: '2026-06-01', end: '2026-06-05' },
@@ -164,18 +163,4 @@ test('alerts: quiet hours defer delivery (overnight window, timezone aware)', ()
 test('alerts: DST-safe local conversion (New York spring forward)', () => {
   assert.equal(localToUtc('2026-03-07', '09:00', 'America/New_York').toISOString(), '2026-03-07T14:00:00.000Z');
   assert.equal(localToUtc('2026-03-09', '09:00', 'America/New_York').toISOString(), '2026-03-09T13:00:00.000Z');
-});
-
-test('pairing: codes are 6 digits, hashed, rate limited', () => {
-  for (let i = 0; i < 50; i++) assert.match(pairing.generateCode(), /^\d{6}$/);
-  const h1 = pairing.hashCode('123456', 'pepper');
-  assert.equal(h1, pairing.hashCode('123456', 'pepper'));
-  assert.notEqual(h1, pairing.hashCode('123456', 'other'));
-  assert.ok(!h1.includes('123456'));
-  assert.equal(pairing.isValidCodeFormat('12345'), false);
-  assert.equal(pairing.isValidCodeFormat('12345a'), false);
-  const now = 1_000_000_000;
-  const attempts = Array.from({ length: 8 }, (_, i) => now - i * 1000);
-  assert.equal(pairing.checkRate(attempts, now, 8).allowed, false);
-  assert.equal(pairing.checkRate(attempts, now + 3600001, 8).allowed, true);
 });

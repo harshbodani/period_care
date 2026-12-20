@@ -18,7 +18,8 @@ class SharingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
     if (profile == null) return const SizedBox.shrink();
-    final connected = profile.coupleId != null && (ref.watch(partnerUidProvider).valueOrNull?.isNotEmpty ?? false);
+    final coupleId = ref.watch(coupleIdProvider);
+    final connected = coupleId != null;
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text(profile.isTracker ? 'Partner and sharing' : 'Connection',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
@@ -32,7 +33,7 @@ class SharingScreen extends ConsumerWidget {
             Expanded(child: Text('Connected. Nothing is shared until its owner turns it on.')),
           ]),
         ),
-        if (profile.isTracker) _ConsentEditor(coupleId: profile.coupleId!),
+        if (profile.isTracker) _ConsentEditor(coupleId: coupleId),
         const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () => _confirmDisconnect(context),

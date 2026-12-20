@@ -21,25 +21,14 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
-    final premium = ref.watch(isPremiumProvider).valueOrNull ?? false;
     if (profile == null) return const SizedBox.shrink();
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text('More', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
-      SoftCard(
-        onTap: premium ? null : () => showPaywall(context),
-        child: Row(children: [
-          const Icon(Icons.workspace_premium_outlined),
-          const SizedBox(width: 12),
-          Expanded(child: Text(premium ? 'Premium is active. Thank you!' : 'Upgrade to Premium')),
-          if (!premium) const Icon(Icons.chevron_right),
-        ]),
-      ),
-      const SizedBox(height: 10),
       if (profile.isTracker) ...[
         _tile(context, Icons.favorite_border, 'Comfort profile', () => const ComfortScreen()),
       ],
-      _tile(context, Icons.notifications_none, 'Notification history', () => const AlertsScreen()),
+      _tile(context, Icons.notifications_none, 'Upcoming reminders', () => const AlertsScreen()),
       _tile(context, Icons.tune, 'Notification settings', () => const NotificationSettingsScreen()),
       _tile(context, Icons.widgets_outlined, 'Home-screen widget', () => const WidgetSettingsScreen()),
       const SectionTitle('Your data'),
@@ -73,18 +62,23 @@ class MoreScreen extends ConsumerWidget {
       );
 
   Future<void> _confirmDelete(BuildContext context) async {
+    final pass = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Delete everything?'),
-        content: const Text('This permanently deletes your account and all of your data. It cannot be undone.'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('This permanently deletes your account, your data and your connection. It cannot be undone. Enter your password to confirm.'),
+          const SizedBox(height: 12),
+          TextField(controller: pass, obscureText: true, decoration: const InputDecoration(hintText: 'Password')),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(c, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('Delete')),
         ],
       ),
     );
-    if (ok == true && context.mounted) await runGuarded(context, Backend.instance.deleteAccount);
+    if (ok == true && context.mounted) await runGuarded(context, () => Backend.instance.deleteAccount(pass.text));
   }
 }
 

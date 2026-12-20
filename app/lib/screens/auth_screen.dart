@@ -70,18 +70,6 @@ class _AuthScreenState extends State<AuthScreen> {
                 onPressed: () => runGuarded(context, () => Backend.instance.resetPassword(_email.text.trim()), ok: 'If that email exists, a reset link is on its way.'),
                 child: const Text('Forgot password?'),
               ),
-            const Divider(height: 32),
-            OutlinedButton.icon(
-              onPressed: () => runGuarded(context, Backend.instance.signInWithGoogle),
-              icon: const Icon(Icons.g_mobiledata, size: 28),
-              label: const Text('Continue with Google'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => runGuarded(context, Backend.instance.signInWithApple),
-              icon: const Icon(Icons.apple),
-              label: const Text('Continue with Apple'),
-            ),
           ]),
         ),
       );

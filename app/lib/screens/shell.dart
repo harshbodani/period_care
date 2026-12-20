@@ -4,8 +4,13 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cycle_engine.dart';
 import '../models/models.dart';
 import '../services/backend.dart';
+import '../services/notification_service.dart';
+import '../services/projection_sync.dart';
+import '../services/providers.dart';
+import '../services/reminders.dart';
 import '../widgets/common.dart';
 import 'care_screen.dart';
 import 'calendar_screen.dart';
@@ -26,24 +31,92 @@ class Shell extends ConsumerStatefulWidget {
 class _ShellState extends ConsumerState<Shell> {
   int _i = 0;
   StreamSubscription<Uri>? _links;
+  Timer? _debounce;
+  String? _consentEnsuredFor;
 
   @override
   void initState() {
     super.initState();
     // periodcare://pair?code=123456  (invitation link or scanned QR payload)
     _links = AppLinks().uriLinkStream.listen(_onLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _schedule());
   }
 
   @override
   void dispose() {
     _links?.cancel();
+    _debounce?.cancel();
     super.dispose();
+  }
+
+  /// Replaces the old server: re-plans local reminders and (for the data owner) rewrites the partner's view
+  /// whenever data, consent, settings or the connection change. Failing closed: if consent has not loaded yet,
+  /// nothing extra is shared.
+  void _schedule() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 900), _sync);
+  }
+
+  Future<void> _sync() async {
+    if (!mounted) return;
+    final prefs = ref.read(notifPrefsProvider).valueOrNull ?? const NotificationPrefs();
+    final loc = NotificationService.location;
+    final now = DateTime.now();
+    final cid = ref.read(coupleIdProvider);
+    var plan = <PlannedReminder>[];
+    try {
+      if (widget.profile.isTracker) {
+        final periodsAsync = ref.read(periodsProvider);
+        if (!periodsAsync.hasValue) return;
+        final periods = periodsAsync.value!;
+        final stats = CycleEngine.analyze(periods.map((p) => PeriodSpan(p.start, p.end)).toList());
+        plan = planOwnReminders(stats: stats.lastStart == null ? null : stats, prefs: prefs, loc: loc, now: now);
+
+        if (cid != null) {
+          if (_consentEnsuredFor != cid) {
+            await Backend.instance.ensureConsent(cid);
+            _consentEnsuredFor = cid;
+          }
+          final consent = ref.read(myConsentProvider).valueOrNull ?? const Consent();
+          final today = todayStr();
+          final log = ref.read(dailyLogProvider(today)).valueOrNull;
+          final latest = periods.isEmpty ? null : periods.first;
+          final active = latest != null &&
+              latest.end == null &&
+              latest.start.compareTo(today) <= 0 &&
+              diffDays(today, latest.start) < 14;
+          final built = buildProjection(
+            consent,
+            periods: periods,
+            today: today,
+            periodActive: active,
+            symptomsToday: log?.symptoms ?? const [],
+            moodToday: log?.mood,
+            comfort: ref.read(comfortProvider).valueOrNull ?? const {},
+          );
+          await Backend.instance.writeProjection(cid, built);
+        }
+      } else if (cid == null) {
+        // Solo supporter: reminders from the manually entered estimate.
+        plan = planOwnReminders(stats: ref.read(soloCycleProvider).valueOrNull, prefs: prefs, loc: loc, now: now);
+      } else {
+        // Paired supporter: only what she shares and allows.
+        final proj = ref.read(partnerProjectionProvider).valueOrNull;
+        final next = (proj?.fields['nextPeriod'] as Map?)?['estimatedDate'] as String?;
+        final permits = ref.read(partnerConsentProvider).valueOrNull?.on('notifyPeriodExpected') ?? false;
+        plan = planPartnerReminders(sharedNextDate: next, shePermitsExpectedAlerts: permits, prefs: prefs, loc: loc, now: now);
+      }
+      await NotificationService.replaceAll(plan);
+      if (mounted) ref.read(plannedRemindersProvider.notifier).state = plan;
+    } catch (_) {
+      // Best effort; the next change or app start tries again.
+    }
   }
 
   Future<void> _onLink(Uri u) async {
     if (u.scheme != 'periodcare' || u.host != 'pair') return;
     final code = u.queryParameters['code'];
-    if (code == null || widget.profile.coupleId != null || !mounted) return;
+    if (code == null || ref.read(coupleIdProvider) != null || !mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -62,8 +135,18 @@ class _ShellState extends ConsumerState<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.profile;
-    final tracker = p.isTracker;
+    // Anything that affects what is shared or scheduled re-triggers the sync.
+    ref.listen(periodsProvider, (_, __) => _schedule());
+    ref.listen(dailyLogProvider(todayStr()), (_, __) => _schedule());
+    ref.listen(comfortProvider, (_, __) => _schedule());
+    ref.listen(myConsentProvider, (_, __) => _schedule());
+    ref.listen(coupleProvider, (_, __) => _schedule());
+    ref.listen(notifPrefsProvider, (_, __) => _schedule());
+    ref.listen(soloCycleProvider, (_, __) => _schedule());
+    ref.listen(partnerProjectionProvider, (_, __) => _schedule());
+    ref.listen(partnerConsentProvider, (_, __) => _schedule());
+
+    final tracker = widget.profile.isTracker;
     final pages = tracker
         ? <Widget>[const TodayScreen(), const CalendarScreen(), const InsightsScreen(), const SharingScreen(), const MoreScreen()]
         : <Widget>[const SupporterDashboard(), const CareScreen(), const EducationScreen(), const SharingScreen(), const MoreScreen()];

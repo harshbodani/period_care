@@ -19,7 +19,7 @@ class CareScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
-    final cid = profile?.coupleId;
+    final cid = ref.watch(coupleIdProvider);
     if (profile == null) return const SizedBox.shrink();
     if (cid == null) {
       return const Padding(

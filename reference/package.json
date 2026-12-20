@@ -1,0 +1,3 @@
+{ "name": "period-care-reference-logic", "private": true,
+  "description": "Tested JavaScript reference of the cycle, consent-projection and reminder logic. The Dart app code is a port of this.",
+  "scripts": { "test": "node --test \"test/*.test.js\"" } }

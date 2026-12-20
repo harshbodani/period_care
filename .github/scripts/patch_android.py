@@ -27,6 +27,13 @@ if "com.google.gms.google-services" not in a:
                    r'\1    id("com.google.gms.google-services")\n', a, count=1)
     if n != 1:
         sys.exit("could not patch app/build.gradle.kts plugins")
+# 1b) core library desugaring (flutter_local_notifications)
+if "isCoreLibraryDesugaringEnabled" not in a:
+    a, n = re.subn(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', a, count=1)
+    if n != 1:
+        sys.exit("could not enable desugaring (compileOptions not found)")
+if "desugar_jdk_libs" not in a:
+    a += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
 # 2) Firebase needs minSdk 23+
 a, n = re.subn(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 23', a)
 if n != 1 and "minSdk = 23" not in a:
@@ -39,6 +46,8 @@ perms = (
     '    <uses-permission android:name="android.permission.INTERNET"/>\n'
     '    <uses-permission android:name="android.permission.CAMERA"/>\n'
     '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
+    '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+    '    <uses-permission android:name="android.permission.VIBRATE"/>\n'
 )
 if "android.permission.INTERNET" not in m:
     m, n = re.subn(r'(\s*)<application', "\n" + perms + r"    <application", m, count=1)
@@ -57,5 +66,20 @@ if 'android:scheme="periodcare"' not in m:
     m, n = re.subn(r'(\s*)</activity>', "\n" + link + r"        </activity>", m, count=1)
     if n != 1:
         sys.exit("could not add deep link")
+receivers = (
+    '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>\n'
+    '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
+    '            <intent-filter>\n'
+    '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+    '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+    '                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>\n'
+    '                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>\n'
+    '            </intent-filter>\n'
+    '        </receiver>\n'
+)
+if "ScheduledNotificationReceiver" not in m:
+    m, n = re.subn(r'(\s*)</application>', "\n" + receivers + r"    </application>", m, count=1)
+    if n != 1:
+        sys.exit("could not add notification receivers")
 manifest.write_text(m)
 print("Android project patched.")
