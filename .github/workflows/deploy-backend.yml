@@ -1,0 +1,58 @@
+name: Deploy Firebase backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      set_secrets:
+        description: "Store PAIRING_PEPPER / ANTHROPIC_API_KEY / BILLING_WEBHOOK_SECRET in Firebase (tick on the first run)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["functions/**", "firestore.rules", "firestore.indexes.json", "firebase.json"]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check required secrets
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$PROJECT_ID" ] || { echo "::error::Add the FIREBASE_PROJECT_ID secret"; exit 1; }
+          [ -n "$SA" ] || { echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret"; exit 1; }
+
+      - name: Authenticate
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      - name: Run backend tests
+        working-directory: functions
+        run: npm install --no-audit --no-fund && npm test
+
+      - name: Store function secrets
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.set_secrets }}
+        env:
+          PEPPER: ${{ secrets.PAIRING_PEPPER }}
+          ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY }}
+          BILLING: ${{ secrets.BILLING_WEBHOOK_SECRET }}
+        run: |
+          [ -n "$PEPPER" ] || { echo "::error::Add the PAIRING_PEPPER secret (any long random string)"; exit 1; }
+          set_secret() { printf '%s' "$2" | npx --yes firebase-tools functions:secrets:set "$1" --data-file - --project "$PROJECT_ID" --force; }
+          set_secret PAIRING_PEPPER "$PEPPER"
+          set_secret ANTHROPIC_API_KEY "${ANTHROPIC:-placeholder-not-configured}"
+          set_secret BILLING_WEBHOOK_SECRET "${BILLING:-$(openssl rand -hex 24)}"
+
+      - name: Deploy rules, indexes and functions
+        run: npx --yes firebase-tools deploy --only firestore,functions --project "$PROJECT_ID" --non-interactive --force
