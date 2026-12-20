@@ -63,7 +63,7 @@ class PhaseInfo {
 }
 
 class CycleEngine {
-  static double _mean(List<num> xs) => xs.reduce((a, b) => a + b) / xs.length;
+  static double _mean(List<num> xs) => xs.fold<num>(0, (a, b) => a + b) / xs.length;
   static double _std(List<num> xs) {
     if (xs.length < 2) return 0;
     final m = _mean(xs);

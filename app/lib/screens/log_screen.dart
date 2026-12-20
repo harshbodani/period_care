@@ -10,7 +10,7 @@ import '../services/providers.dart';
 import '../widgets/common.dart';
 
 const _moods = ['Happy', 'Calm', 'Irritable', 'Anxious', 'Sad', 'Stressed'];
-const _appetite = ['Normal', 'Increased', 'Decreased', 'Cravings'];
+const _appetiteOptions = ['Normal', 'Increased', 'Decreased', 'Cravings'];
 
 class LogScreen extends ConsumerStatefulWidget {
   final String date;
@@ -122,7 +122,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
             ],
             const SectionTitle('Appetite'),
             Wrap(spacing: 8, children: [
-              for (final a in _appetite) ChoiceChip(label: Text(a), selected: _appetite == a, onSelected: (on) => setState(() => _appetite = on ? a : null)),
+              for (final a in _appetiteOptions) ChoiceChip(label: Text(a), selected: _appetite == a, onSelected: (on) => setState(() => _appetite = on ? a : null)),
             ]),
             const SectionTitle('Notes'),
             TextField(controller: _note, maxLines: 2, decoration: const InputDecoration(hintText: 'Daily note')),

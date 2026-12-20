@@ -72,7 +72,7 @@ class InsightsScreen extends ConsumerWidget {
         const PremiumGate(feature: 'extended_history', child: SizedBox.shrink()),
       ],
       const SectionTitle('Symptom patterns'),
-      _symptomSummary(logs, premium),
+      _symptomSummary(logs, premium, periods, stats),
       const SectionTitle('Monthly summary'),
       _monthly(periods, logs),
       const SectionTitle('Reports'),
@@ -115,7 +115,7 @@ class InsightsScreen extends ConsumerWidget {
         _ => 'Not enough history yet. Estimates improve as you log more cycles.',
       };
 
-  Widget _symptomSummary(List<DailyLog> logs, bool premium) {
+  Widget _symptomSummary(List<DailyLog> logs, bool premium, List<PeriodEntry> periods, CycleStats stats) {
     final counts = <String, List<int>>{};
     for (final l in logs) {
       for (final s in l.symptoms) {

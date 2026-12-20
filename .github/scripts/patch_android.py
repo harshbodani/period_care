@@ -82,4 +82,8 @@ if "ScheduledNotificationReceiver" not in m:
     if n != 1:
         sys.exit("could not add notification receivers")
 manifest.write_text(m)
+props = root / "gradle.properties"
+pt = props.read_text() if props.exists() else ""
+if "kotlin.jvm.target.validation.mode" not in pt:
+    props.write_text(pt.rstrip("\n") + "\nkotlin.jvm.target.validation.mode=IGNORE\n")
 print("Android project patched.")
