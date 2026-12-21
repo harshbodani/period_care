@@ -94,7 +94,14 @@ class _ShellState extends ConsumerState<Shell> {
             moodToday: log?.mood,
             comfort: ref.read(comfortProvider).valueOrNull ?? const {},
           );
-          await Backend.instance.writeProjection(cid, built);
+          try {
+            await Backend.instance.writeProjection(cid, built);
+            final shared = (built['fields'] as Map).keys.join(', ');
+            _status('Partner view updated at ${TimeOfDay.now().format(context)}. Sharing: ${shared.isEmpty ? 'nothing (all switches off)' : shared}.'
+                '${periods.isEmpty ? ' You have not logged any period yet, so there are no dates to share.' : ''}');
+          } catch (e) {
+            _status('Could not update partner view: $e');
+          }
         }
       } else if (cid == null) {
         // Solo supporter: reminders from the manually entered estimate.
@@ -108,10 +115,15 @@ class _ShellState extends ConsumerState<Shell> {
       }
       await NotificationService.replaceAll(plan);
       if (mounted) ref.read(plannedRemindersProvider.notifier).state = plan;
-    } catch (_) {
-      // Best effort; the next change or app start tries again.
+    } catch (e) {
+      _status('Sync problem: $e');
     }
   }
+
+  void _status(String m) {
+    if (mounted) ref.read(syncStatusProvider.notifier).state = m;
+  }
+
 
   Future<void> _onLink(Uri u) async {
     if (u.scheme != 'periodcare' || u.host != 'pair') return;
@@ -140,6 +152,10 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(dailyLogProvider(todayStr()), (_, __) => _schedule());
     ref.listen(comfortProvider, (_, __) => _schedule());
     ref.listen(myConsentProvider, (_, __) => _schedule());
+    ref.listen(syncRequestProvider, (_, __) {
+      Backend.instance.forgetProjectionCache();
+      _schedule();
+    });
     ref.listen(coupleProvider, (_, __) => _schedule());
     ref.listen(notifPrefsProvider, (_, __) => _schedule());
     ref.listen(soloCycleProvider, (_, __) => _schedule());

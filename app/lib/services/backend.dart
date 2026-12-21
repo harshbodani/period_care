@@ -194,6 +194,7 @@ class Backend {
   Future<void> saveConsent(String coupleId, Consent c) => _db.doc('couples/$coupleId/consent/$uid').set(c.toMap());
 
   String? _lastProjection;
+  void forgetProjectionCache() => _lastProjection = null;
 
   /// Writes the partner-visible view. Skips the write when nothing changed.
   Future<void> writeProjection(String coupleId, Map<String, dynamic> built) async {

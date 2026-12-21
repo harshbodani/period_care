@@ -155,3 +155,7 @@ class Entitlements {
     'gift_ideas': 'Gift and date ideas',
   };
 }
+
+/// Last result of updating the partner's view (shown on the Partner tab so failures are not silent).
+final syncStatusProvider = StateProvider<String?>((ref) => null);
+final syncRequestProvider = StateProvider<int>((ref) => 0);

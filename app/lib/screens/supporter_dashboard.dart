@@ -88,6 +88,13 @@ class _PairedCards extends ConsumerWidget {
         );
 
     final cards = <Widget>[];
+    if (proj.updatedAt == null) {
+      cards.add(const SoftCard(
+        color: Pc.blush,
+        child: Text('Her app has not sent anything yet. After she turns a switch on, she needs to open the app once '
+            '(Partner tab, then "Sync now"). Updates only arrive while her phone has the app running.'),
+      ));
+    }
 
     final next = f['nextPeriod'] as Map?;
     cards.add(next != null

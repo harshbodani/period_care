@@ -33,7 +33,21 @@ class SharingScreen extends ConsumerWidget {
             Expanded(child: Text('Connected. Nothing is shared until its owner turns it on.')),
           ]),
         ),
-        if (profile.isTracker) _ConsentEditor(coupleId: coupleId),
+        if (profile.isTracker) ...[
+          const SizedBox(height: 8),
+          SoftCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(ref.watch(syncStatusProvider) ?? 'Partner view: not updated yet in this session.', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => ref.read(syncRequestProvider.notifier).state++,
+                icon: const Icon(Icons.sync),
+                label: const Text('Sync now'),
+              ),
+            ]),
+          ),
+          _ConsentEditor(coupleId: coupleId),
+        ],
         const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () => _confirmDisconnect(context),
