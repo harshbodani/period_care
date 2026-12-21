@@ -14,7 +14,11 @@ class SoftCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
           onTap: onTap,
-          child: Padding(padding: padding, child: child),
+          child: Padding(
+            padding: padding,
+            // A custom (light) card colour needs dark text, also in dark mode.
+            child: color == null ? child : DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFF3A2A2A)), child: child),
+          ),
         ),
       );
 }

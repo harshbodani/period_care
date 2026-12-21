@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../services/backend.dart';
 import '../services/providers.dart';
 import '../widgets/common.dart';
+import '../widgets/order_buttons.dart';
 
 /// Suggested preparation items. Nothing is assumed needed: the tracker approves, edits or removes each.
 const _suggested = [
@@ -66,7 +67,10 @@ class CareScreen extends ConsumerWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(s.name + (s.brand == null ? '' : ' · ${s.brand}')),
-          subtitle: Text(s.status.replaceAll('_', ' ')),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.status.replaceAll('_', ' ')),
+            if (s.status == 'needed') Padding(padding: const EdgeInsets.only(top: 4), child: OrderButtons(s.name)),
+          ]),
           trailing: PopupMenuButton<String>(
             onSelected: (v) => runGuarded(context, () => Backend.instance.setShopStatus(cid, s.id, v)),
             itemBuilder: (_) => const [

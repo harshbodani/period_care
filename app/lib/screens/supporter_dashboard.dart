@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../services/backend.dart';
 import '../services/providers.dart';
 import '../widgets/common.dart';
+import '../widgets/order_buttons.dart';
 import 'sharing_screen.dart' show kComfortFields;
 import 'today_screen.dart' show todayStr;
 
@@ -289,6 +290,23 @@ class _TipsAndActions extends ConsumerWidget {
             Expanded(child: Text(t)),
           ])),
         ),
+      const SectionTitle('Get her something'),
+      SoftCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            (proj?.fields['preferences'] as Map?)?.isNotEmpty == true
+                ? 'Based on what she chose to share. You pay in the Blinkit or Zomato app.'
+                : 'Ideas to start from. Ask her first. You pay in the Blinkit or Zomato app.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          for (final item in _giftIdeas(proj))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [Expanded(child: Text(item)), OrderButtons(item)]),
+            ),
+        ]),
+      ),
       const SectionTitle('Quick actions'),
       if (coupleId == null)
         const Text('Messages and shared reminders unlock once you are connected.')
@@ -303,6 +321,16 @@ class _TipsAndActions extends ConsumerWidget {
       const SectionTitle('Symptom and mood decoder'),
       const _Decoder(),
     ]);
+  }
+
+  List<String> _giftIdeas(Projection? proj) {
+    final prefs = (proj?.fields['preferences'] as Map?) ?? const {};
+    final out = <String>[
+      for (final key in ['snacks', 'chocolates', 'drinks', 'products'])
+        for (final part in (prefs[key] ?? '').toString().split(RegExp(r'[,;\n]')))
+          if (part.trim().isNotEmpty) part.trim(),
+    ];
+    return out.isNotEmpty ? out.take(6).toList() : const ['dark chocolate', 'herbal tea', 'hot water bag'];
   }
 
   Future<void> _gesture(BuildContext c, String cid, String text) async {
