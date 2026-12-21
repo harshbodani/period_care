@@ -15,20 +15,17 @@ service cloud.firestore {
         && request.auth.uid in couple(cid).members && couple(cid).status == 'active';
     }
 
-    // Which projection fields the owner currently allows (missing consent doc = nothing).
-    function consentOf(cid, owner) {
-      return exists(/databases/$(database)/documents/couples/$(cid)/consent/$(owner))
-        ? get(/databases/$(database)/documents/couples/$(cid)/consent/$(owner)).data : {};
-    }
-    function on(c, k) { return c.get(k, false) == true; }
-    function allowedFields(c) {
-      return (on(c, 'shareNextPeriod') ? ['nextPeriod'] : [])
-        + (on(c, 'sharePhase') ? ['phase'] : [])
-        + (on(c, 'sharePeriodStatus') ? ['periodStatus'] : [])
-        + (on(c, 'shareFertileWindow') ? ['fertileWindow'] : [])
-        + (on(c, 'shareSymptoms') ? ['symptoms'] : [])
-        + (on(c, 'shareMood') ? ['mood'] : [])
-        + (on(c, 'sharePreferences') ? ['preferences'] : []);
+    // Projection check: every field present must be one the owner has switched on (c = her consent document).
+    function flagOn(c, k) { return c.get(k, false) == true; }
+    function fieldsOk(c, f) {
+      return f.keys().hasOnly(['nextPeriod', 'phase', 'periodStatus', 'fertileWindow', 'symptoms', 'mood', 'preferences'])
+        && (!('nextPeriod' in f) || flagOn(c, 'shareNextPeriod'))
+        && (!('phase' in f) || flagOn(c, 'sharePhase'))
+        && (!('periodStatus' in f) || flagOn(c, 'sharePeriodStatus'))
+        && (!('fertileWindow' in f) || flagOn(c, 'shareFertileWindow'))
+        && (!('symptoms' in f) || flagOn(c, 'shareSymptoms'))
+        && (!('mood' in f) || flagOn(c, 'shareMood'))
+        && (!('preferences' in f) || flagOn(c, 'sharePreferences'));
     }
 
     // ---- profile + ALL private health data: owner only. Partner gets nothing here.
@@ -111,7 +108,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['fields', 'unavailable', 'ownerUid', 'updatedAt'])
           && request.resource.data.ownerUid == request.auth.uid
           && request.resource.data.fields is map
-          && request.resource.data.fields.keys().hasOnly(allowedFields(consentOf(cid, owner)));
+          && exists(/databases/$(database)/documents/couples/$(cid)/consent/$(owner))
+          && fieldsOk(get(/databases/$(database)/documents/couples/$(cid)/consent/$(owner)).data, request.resource.data.fields);
         allow delete: if isOwner(owner);
       }
 
