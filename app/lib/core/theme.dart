@@ -11,6 +11,7 @@ class Pc {
   static const mist = Color(0xFF8C7A84);
   static const lavender = Color(0xFFB9A7D6);
   static const amber = Color(0xFFE5A663);
+  static const peach = Color(0xFFF4B393);
 
   static Color phaseColor(String phase) => switch (phase) {
         'menstrual' => rose,
@@ -55,7 +56,10 @@ class Pc {
         cardTheme: CardThemeData(
           elevation: 0,
           color: s.brightness == Brightness.light ? Colors.white : const Color(0xFF2A2026),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: s.outlineVariant.withOpacity(0.35)),
+          ),
           margin: EdgeInsets.zero,
         ),
         filledButtonTheme: FilledButtonThemeData(
@@ -71,8 +75,12 @@ class Pc {
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: s.brightness == Brightness.light ? Colors.white : const Color(0xFF2A2026),
-          indicatorColor: s.primary.withOpacity(0.15),
+          indicatorColor: s.primary.withOpacity(0.18),
+          indicatorShape: const StadiumBorder(),
+          height: 68,
+          labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: s.onSurface)),
         ),
+        snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       );
 }

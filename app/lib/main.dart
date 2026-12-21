@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme.dart';
 import 'screens/auth_screen.dart';
+import 'screens/lock_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'services/backend.dart';
@@ -43,7 +44,7 @@ class PeriodCareApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: Pc.light(),
         darkTheme: Pc.dark(),
-        home: const _Gate(),
+        home: const LockGate(child: _Gate()),
       );
 }
 

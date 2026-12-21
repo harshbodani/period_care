@@ -23,6 +23,35 @@ class SoftCard extends StatelessWidget {
       );
 }
 
+/// Gradient summary card used at the top of the main screens.
+class HeroCard extends StatelessWidget {
+  final Widget child;
+  const HeroCard({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark ? const [Color(0xFF8A3E5C), Color(0xFF4A2338)] : const [Color(0xFFE5809A), Color(0xFFF2AE92)],
+        ),
+        boxShadow: [BoxShadow(color: Pc.rose.withOpacity(0.28), blurRadius: 26, offset: const Offset(0, 12))],
+      ),
+      child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
+    );
+  }
+}
+
+String greeting() {
+  final h = DateTime.now().hour;
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;

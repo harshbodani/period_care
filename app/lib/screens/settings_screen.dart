@@ -13,6 +13,7 @@ import '../services/widget_service.dart';
 import '../widgets/common.dart';
 import 'alerts_screen.dart';
 import 'comfort_screen.dart';
+import 'lock_screen.dart';
 import 'today_screen.dart' show todayStr;
 
 class MoreScreen extends ConsumerWidget {
@@ -31,6 +32,7 @@ class MoreScreen extends ConsumerWidget {
       _tile(context, Icons.notifications_none, 'Upcoming reminders', () => const AlertsScreen()),
       _tile(context, Icons.tune, 'Notification settings', () => const NotificationSettingsScreen()),
       _tile(context, Icons.widgets_outlined, 'Home-screen widget', () => const WidgetSettingsScreen()),
+      ListTile(leading: const Icon(Icons.lock_outline), title: const Text('App lock (PIN)'), trailing: const Icon(Icons.chevron_right), onTap: () => editAppLock(context)),
       const SectionTitle('Your data'),
       ListTile(
         leading: const Icon(Icons.download_outlined),

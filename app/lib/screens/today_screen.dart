@@ -32,18 +32,58 @@ class TodayScreen extends ConsumerWidget {
     final upcoming = ref.watch(plannedRemindersProvider).length;
     final name = ref.watch(profileProvider).valueOrNull?.displayName ?? '';
 
+    final overdue = phase?.overdueDays ?? 0;
+    String headline;
+    String sub;
+    if (phase == null || next == null) {
+      headline = 'Welcome';
+      sub = 'Log the first day of your last period and your estimates will appear here.';
+    } else {
+      final d = diffDays(next, today);
+      headline = overdue > 0
+          ? 'Running $overdue day${overdue == 1 ? '' : 's'} later'
+          : d == 0
+              ? 'Period expected today'
+              : d < 0
+                  ? 'Around ${DateFormat.MMMd().format(parseDate(next))}'
+                  : 'Period in $d day${d == 1 ? '' : 's'}';
+      sub = 'Day ${phase.cycleDay} · ${Pc.phaseLabel(phase.phase)} phase · estimate';
+    }
+    final cid = ref.watch(coupleIdProvider);
+
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
         Expanded(
-          child: Text('Hello${name.isEmpty ? '' : ', $name'}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(DateFormat.MMMMEEEEd().format(DateTime.now()), style: const TextStyle(fontSize: 13, color: Pc.mist)),
+            const SizedBox(height: 2),
+            Text('${greeting()}${name.isEmpty ? '' : ', $name'}',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
         ),
-        IconButton(
+        IconButton.filledTonal(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AlertsScreen())),
           tooltip: 'Upcoming reminders ($upcoming)',
           icon: const Icon(Icons.notifications_none),
         ),
       ]),
-      const SizedBox(height: 8),
+      const SizedBox(height: 16),
+      HeroCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(headline, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.1)),
+          const SizedBox(height: 8),
+          Text(sub, style: const TextStyle(fontSize: 14, color: Colors.white70)),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      if (phase != null) ...[
+        _SelfCareCard(phase: phase.phase),
+        const SizedBox(height: 14),
+      ],
+      if (cid != null) ...[
+        _CheckInCard(coupleId: cid),
+        const SizedBox(height: 14),
+      ],
       SoftCard(
         child: Column(children: [
           if (phase == null)
@@ -186,4 +226,63 @@ class TodayScreen extends ConsumerWidget {
       await runGuarded(context, () => Backend.instance.adjustPeriodStart(p, delta), ok: 'Date updated');
     }
   }
+}
+
+const _selfCare = <String, List<String>>{
+  'menstrual': ['Warmth can help cramps: a heating pad or warm drink.', 'Rest is allowed. Gentle movement such as a walk can help some people.', 'Iron-rich foods and plenty of water are kind to your body.'],
+  'follicular': ['Many people feel more energetic now. A good time to plan something you enjoy.', 'Try some movement you like, at your own pace.'],
+  'ovulation': ['Energy often peaks around now for some people, but not everyone.', 'Stay hydrated and listen to your body.'],
+  'luteal': ['You may feel more tired or sensitive, and many people do not. Be gentle with your schedule.', 'Magnesium-rich snacks, sleep and light exercise help some people.'],
+};
+
+class _SelfCareCard extends StatelessWidget {
+  final String phase;
+  const _SelfCareCard({required this.phase});
+  @override
+  Widget build(BuildContext context) {
+    final tips = _selfCare[phase];
+    if (tips == null) return const SizedBox.shrink();
+    final tip = tips[DateTime.now().day % tips.length];
+    return SoftCard(
+      child: Row(children: [
+        CircleAvatar(radius: 20, backgroundColor: Pc.phaseColor(phase).withOpacity(0.18), child: Icon(Icons.spa_outlined, color: Pc.phaseColor(phase))),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('For you today', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(tip),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// One tap to tell your partner how you are, using the shared message box (nothing else is shared).
+class _CheckInCard extends StatelessWidget {
+  final String coupleId;
+  const _CheckInCard({required this.coupleId});
+  static const _options = {
+    '😣  Rough day': 'Rough day today. A little extra kindness would help.',
+    '🫶  Need a hug': 'I could really use a hug today.',
+    '🌙  Need some space': 'I need a bit of space today. Nothing wrong, I will tell you when I am ready.',
+    '😊  Feeling good': 'Feeling good today!',
+  };
+  @override
+  Widget build(BuildContext context) => SoftCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Let your partner know', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text('Sends one short message. Nothing else is shared.', style: TextStyle(fontSize: 12, color: Pc.mist)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in _options.entries)
+              ActionChip(
+                label: Text(e.key),
+                onPressed: () => runGuarded(context, () => Backend.instance.sendMessage(coupleId, e.value), ok: 'Sent'),
+              ),
+          ]),
+        ]),
+      );
 }

@@ -55,8 +55,18 @@ class SupporterDashboard extends ConsumerWidget {
     final connected = partnerUid != null && partnerUid.isNotEmpty;
 
     return ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Home', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 12),
+      Text(DateFormat.MMMMEEEEd().format(DateTime.now()), style: const TextStyle(fontSize: 13, color: Pc.mist)),
+      Text('${greeting()}${profile.displayName.isEmpty ? '' : ', ${profile.displayName}'}',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 14),
+      const HeroCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Care that is shared by choice', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.15)),
+          SizedBox(height: 6),
+          Text('You see only what she has chosen to share. Ask, listen, and help in ways she wants.', style: TextStyle(color: Colors.white70)),
+        ]),
+      ),
+      const SizedBox(height: 14),
       if (profile.mode == 'solo' && !connected)
         const _SoloCard()
       else if (!connected)
