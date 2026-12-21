@@ -5,4 +5,6 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_text"
     android:resizeMode="horizontal|vertical"
+    android:description="@string/widget_cycle_desc"
+    android:previewLayout="@layout/widget_text"
     android:widgetCategory="home_screen"/>

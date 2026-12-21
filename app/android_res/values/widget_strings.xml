@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_cycle_label">Period Care cycle</string>
+    <string name="widget_cycle_desc">Your cycle at a glance</string>
+    <string name="widget_doodle_label">Period Care drawing</string>
+    <string name="widget_doodle_desc">The latest drawing from your partner</string>
+</resources>

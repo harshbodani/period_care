@@ -82,11 +82,11 @@ if "ScheduledNotificationReceiver" not in m:
     if n != 1:
         sys.exit("could not add notification receivers")
 widgets = (
-    '        <receiver android:name=".PeriodCareWidget" android:exported="true">\n'
+    '        <receiver android:name=".PeriodCareWidget" android:label="@string/widget_cycle_label" android:exported="true">\n'
     '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>\n'
     '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/period_care_widget_info"/>\n'
     '        </receiver>\n'
-    '        <receiver android:name=".DoodleWidget" android:exported="true">\n'
+    '        <receiver android:name=".DoodleWidget" android:label="@string/widget_doodle_label" android:exported="true">\n'
     '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>\n'
     '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/doodle_widget_info"/>\n'
     '        </receiver>\n'

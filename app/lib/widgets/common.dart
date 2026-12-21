@@ -111,7 +111,9 @@ Future<void> runGuarded(BuildContext c, Future<void> Function() fn, {String? ok}
 String _friendly(Object e) {
   final s = e.toString();
   final m = RegExp(r'\] (.+)$').firstMatch(s);
-  return m?.group(1) ?? 'Something went wrong. Please try again.';
+  if (m != null) return m.group(1)!;
+  final t = s.length > 140 ? s.substring(0, 140) : s;
+  return 'Something went wrong: $t';
 }
 
 /// Personal build: every feature is unlocked, so this simply shows [child].
