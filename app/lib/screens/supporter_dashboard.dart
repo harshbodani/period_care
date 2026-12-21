@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../services/backend.dart';
 import '../services/providers.dart';
 import '../widgets/common.dart';
+import '../widgets/doodle_card.dart';
 import '../widgets/order_buttons.dart';
 import 'sharing_screen.dart' show kComfortFields;
 import 'today_screen.dart' show todayStr;
@@ -77,6 +78,8 @@ class SupporterDashboard extends ConsumerWidget {
         )
       else
         const _PairedCards(),
+      const SizedBox(height: 12),
+      const DoodleCard(),
       const _TipsAndActions(),
       const Disclaimer('Suggestions are ideas, not assumptions. People experience their cycles differently. Ask what she wants.'),
     ]);

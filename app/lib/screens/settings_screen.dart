@@ -13,6 +13,7 @@ import '../services/widget_service.dart';
 import '../widgets/common.dart';
 import 'alerts_screen.dart';
 import 'comfort_screen.dart';
+import 'education_screen.dart';
 import 'lock_screen.dart';
 import 'today_screen.dart' show todayStr;
 
@@ -29,6 +30,7 @@ class MoreScreen extends ConsumerWidget {
       if (profile.isTracker) ...[
         _tile(context, Icons.favorite_border, 'Comfort profile', () => const ComfortScreen()),
       ],
+      if (!profile.isTracker) _tile(context, Icons.menu_book_outlined, 'Learn', () => const _LearnPage()),
       _tile(context, Icons.notifications_none, 'Upcoming reminders', () => const AlertsScreen()),
       _tile(context, Icons.tune, 'Notification settings', () => const NotificationSettingsScreen()),
       _tile(context, Icons.widgets_outlined, 'Home-screen widget', () => const WidgetSettingsScreen()),
@@ -199,4 +201,10 @@ class _WidgetSettingsState extends ConsumerState<WidgetSettingsScreen> {
           ),
         ]),
       );
+}
+
+class _LearnPage extends StatelessWidget {
+  const _LearnPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Learn')), body: const SafeArea(child: EducationScreen()));
 }

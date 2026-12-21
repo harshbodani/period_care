@@ -11,10 +11,11 @@ import '../services/notification_service.dart';
 import '../services/projection_sync.dart';
 import '../services/providers.dart';
 import '../services/reminders.dart';
+import '../services/widget_service.dart';
 import '../widgets/common.dart';
 import 'care_screen.dart';
 import 'calendar_screen.dart';
-import 'education_screen.dart';
+import 'partner_calendar_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
 import 'sharing_screen.dart';
@@ -71,6 +72,7 @@ class _ShellState extends ConsumerState<Shell> {
         final periods = periodsAsync.value!;
         final stats = CycleEngine.analyze(periods.map((p) => PeriodSpan(p.start, p.end)).toList());
         plan = planOwnReminders(stats: stats.lastStart == null ? null : stats, prefs: prefs, loc: loc, now: now);
+        WidgetService.refreshFromPrefs(stats, todayStr());
 
         if (cid != null) {
           if (_consentEnsuredFor != cid) {
@@ -112,7 +114,17 @@ class _ShellState extends ConsumerState<Shell> {
         final next = (proj?.fields['nextPeriod'] as Map?)?['estimatedDate'] as String?;
         final permits = ref.read(partnerConsentProvider).valueOrNull?.on('notifyPeriodExpected') ?? false;
         plan = planPartnerReminders(sharedNextDate: next, shePermitsExpectedAlerts: permits, prefs: prefs, loc: loc, now: now);
+        // His widget shows only what she shares.
+        final nextMap = proj?.fields['nextPeriod'] as Map?;
+        if (next != null) {
+          final d = diffDays(next, todayStr());
+          WidgetService.setText(d > 0 ? 'Her period in ~$d day${d == 1 ? '' : 's'}' : d == 0 ? 'Her period expected today' : 'Her cycle check-in');
+        } else if (nextMap == null) {
+          WidgetService.setText('Period Care');
+        }
       }
+      final doodle = ref.read(partnerDoodleProvider).valueOrNull;
+      if (doodle != null) WidgetService.updateDoodle(doodle);
       await NotificationService.replaceAll(plan);
       if (mounted) ref.read(plannedRemindersProvider.notifier).state = plan;
     } catch (e) {
@@ -160,12 +172,16 @@ class _ShellState extends ConsumerState<Shell> {
     ref.listen(notifPrefsProvider, (_, __) => _schedule());
     ref.listen(soloCycleProvider, (_, __) => _schedule());
     ref.listen(partnerProjectionProvider, (_, __) => _schedule());
+    ref.listen(partnerDoodleProvider, (_, n) {
+      final d = n.valueOrNull;
+      if (d != null) WidgetService.updateDoodle(d);
+    });
     ref.listen(partnerConsentProvider, (_, __) => _schedule());
 
     final tracker = widget.profile.isTracker;
     final pages = tracker
         ? <Widget>[const TodayScreen(), const CalendarScreen(), const InsightsScreen(), const SharingScreen(), const MoreScreen()]
-        : <Widget>[const SupporterDashboard(), const CareScreen(), const EducationScreen(), const SharingScreen(), const MoreScreen()];
+        : <Widget>[const SupporterDashboard(), const PartnerCalendarScreen(), const CareScreen(), const SharingScreen(), const MoreScreen()];
     final dests = tracker
         ? const [
             NavigationDestination(icon: Icon(Icons.favorite_outline), selectedIcon: Icon(Icons.favorite), label: 'Today'),
@@ -176,8 +192,8 @@ class _ShellState extends ConsumerState<Shell> {
           ]
         : const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendar'),
             NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: 'Care'),
-            NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Learn'),
             NavigationDestination(icon: Icon(Icons.link), label: 'Connect'),
             NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
           ];

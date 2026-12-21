@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../services/backend.dart';
 import '../services/providers.dart';
 import '../widgets/common.dart';
+import '../widgets/doodle_card.dart';
 import '../widgets/phase_wheel.dart';
 import 'alerts_screen.dart';
 import 'log_screen.dart';
@@ -82,6 +83,8 @@ class TodayScreen extends ConsumerWidget {
       ],
       if (cid != null) ...[
         _CheckInCard(coupleId: cid),
+        const SizedBox(height: 14),
+        const DoodleCard(),
         const SizedBox(height: 14),
       ],
       SoftCard(

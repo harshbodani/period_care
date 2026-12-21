@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../core/cycle_engine.dart';
+import '../models/doodle.dart';
 import '../models/models.dart';
 
 /// User-facing error. toString matches the "[...] message" shape that runGuarded() shows to the user.
@@ -181,6 +182,7 @@ class Backend {
       await _deleteAll(_db.collection('$base/$sub'));
     }
     await _db.doc('$base/projections/$uid').delete();
+    await _db.doc('$base/doodles/$uid').delete();
     await _db.doc('$base/consent/$uid').delete();
     await _db.doc(base).update({'status': 'ended', 'endedBy': uid, 'endedAt': FieldValue.serverTimestamp()});
   }
@@ -192,6 +194,13 @@ class Backend {
   }
 
   Future<void> saveConsent(String coupleId, Consent c) => _db.doc('couples/$coupleId/consent/$uid').set(c.toMap());
+
+  /// Your latest drawing for your partner (replaces the previous one).
+  Future<void> sendDoodle(String coupleId, List<Stroke> strokes) => _db.doc('couples/$coupleId/doodles/$uid').set({
+        'from': uid,
+        'strokes': [for (final s in strokes) s.toMap()],
+        'at': FieldValue.serverTimestamp(),
+      });
 
   String? _lastProjection;
   void forgetProjectionCache() => _lastProjection = null;

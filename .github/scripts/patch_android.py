@@ -81,10 +81,28 @@ if "ScheduledNotificationReceiver" not in m:
     m, n = re.subn(r'(\s*)</application>', "\n" + receivers + r"    </application>", m, count=1)
     if n != 1:
         sys.exit("could not add notification receivers")
+widgets = (
+    '        <receiver android:name=".PeriodCareWidget" android:exported="true">\n'
+    '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>\n'
+    '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/period_care_widget_info"/>\n'
+    '        </receiver>\n'
+    '        <receiver android:name=".DoodleWidget" android:exported="true">\n'
+    '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>\n'
+    '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/doodle_widget_info"/>\n'
+    '        </receiver>\n'
+)
+if ".DoodleWidget" not in m:
+    m, n = re.subn(r'(\s*)</application>', "\n" + widgets + r"    </application>", m, count=1)
+    if n != 1:
+        sys.exit("could not add widget receivers")
 manifest.write_text(m)
 # 4) launcher icon (replaces the default Flutter icon) and no R8 shrinking (avoids plugin crashes in release)
 import shutil
 shutil.copytree("android_res", root / "app" / "src" / "main" / "res", dirs_exist_ok=True)
+kt_dir = root / "app" / "src" / "main" / "kotlin" / "com" / "periodcare" / "period_care"
+kt_dir.mkdir(parents=True, exist_ok=True)
+for f in pathlib.Path("android_kotlin").glob("*.kt"):
+    shutil.copy(f, kt_dir / f.name)
 a = app_gradle.read_text()
 if "isMinifyEnabled" not in a:
     a, n = re.subn(r'(signingConfig\s*=\s*signingConfigs\.getByName\("debug"\))',

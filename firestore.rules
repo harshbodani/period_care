@@ -113,6 +113,17 @@ service cloud.firestore {
         allow delete: if isOwner(owner);
       }
 
+      // Doodles: each member writes only their own latest drawing; both can read.
+      match /doodles/{owner} {
+        allow read: if activeMember(cid);
+        allow create, update: if isOwner(owner) && activeMember(cid)
+          && request.resource.data.keys().hasOnly(['from', 'strokes', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.strokes is list
+          && request.resource.data.strokes.size() <= 80;
+        allow delete: if isOwner(owner);
+      }
+
       // Shared care space: both members while the couple is active.
       match /tasks/{id} {
         allow read, update, delete: if activeMember(cid);

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/cycle_engine.dart';
+import '../models/doodle.dart';
 import '../models/models.dart';
 import 'reminders.dart';
 
@@ -159,3 +160,11 @@ class Entitlements {
 /// Last result of updating the partner's view (shown on the Partner tab so failures are not silent).
 final syncStatusProvider = StateProvider<String?>((ref) => null);
 final syncRequestProvider = StateProvider<int>((ref) => 0);
+
+/// The latest drawing my PARTNER sent me.
+final partnerDoodleProvider = StreamProvider<Doodle?>((ref) {
+  final cid = ref.watch(coupleIdProvider);
+  final partner = ref.watch(coupleProvider).valueOrNull?.partnerUid;
+  if (cid == null || partner == null || partner.isEmpty) return Stream.value(null);
+  return _db.doc('couples/$cid/doodles/$partner').snapshots().map((d) => d.exists ? Doodle.fromMap(d.data()!) : null);
+});
